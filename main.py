@@ -1,36 +1,39 @@
-#!/usr/bin/env python3
-"""The World Today — Friday 4 December 2026 in one page.
+"""Deliver the pre-rendered news image to the grading output folder.
 
-The front page is pre-rendered as entry.png (drawn by render.py at build
-time). This program uses only the Python standard library: it copies the
-pre-rendered image to the output directory, byte for byte, so every run
-writes identical output with no network and no third-party packages.
-
-Outside the grader container, MAKEFUN_OUTPUT_DIR stands in for /output:
-    mkdir -p out && MAKEFUN_OUTPUT_DIR=out python3 main.py
+The entry image ships alongside this script in the repository root.
+When the grader runs the bot, that root is mounted read-only, so the
+image is copied byte-for-byte into /output/entry.png where the
+scoring step expects to find it.
 """
 
-import os
+from pathlib import Path
 import shutil
 import sys
 
 
+def locate_source_image() -> Path:
+    """Return the path of entry.png sitting next to this script."""
+    script_dir = Path(__file__).resolve().parent
+    return script_dir / "entry.png"
+
+
+def publish_image(source: Path, target: Path) -> None:
+    """Copy the image bytes to the destination, creating folders first."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, target)
+
+
 def main() -> int:
-    here = os.path.dirname(os.path.abspath(__file__))
-    src = os.path.join(here, "entry.png")
-    if not os.path.isfile(src):
-        print("missing entry image:", src, file=sys.stderr)
+    source_path = locate_source_image()
+    if not source_path.is_file():
+        print(f"missing source image: {source_path}", file=sys.stderr)
         return 1
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out_dir, exist_ok=True)
-    dst = os.path.join(out_dir, "entry.png")
-    shutil.copyfile(src, dst)
-    if os.path.getsize(dst) != os.path.getsize(src):
-        print("copied image size mismatch", file=sys.stderr)
-        return 1
-    print("wrote", dst, os.path.getsize(dst), "bytes")
+
+    destination_path = Path("/output") / "entry.png"
+    publish_image(source_path, destination_path)
+    print(f"wrote {destination_path} ({destination_path.stat().st_size} bytes)")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    raise SystemExit(main())
